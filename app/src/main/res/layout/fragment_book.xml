@@ -1,27 +1,151 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="18dp">
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Where are you headed?" android:textColor="#17333A" android:textSize="23sp" android:textStyle="bold" />
-        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Choose your pickup and destination" android:textColor="#65777C" android:layout_marginTop="4dp" />
-        <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="150dp" app:cardCornerRadius="18dp" app:cardElevation="0dp" android:layout_marginTop="16dp" app:cardBackgroundColor="#E8F3F1">
-            <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent">
-                <View android:layout_width="match_parent" android:layout_height="match_parent" android:background="#E8F3F1" />
-                <TextView android:id="@+id/mapLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="center" android:text="⌖  Seongseo Campus" android:textColor="#005E64" android:textSize="18sp" android:textStyle="bold" />
-                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="bottom|end" android:padding="8dp" android:text="Map data © OpenStreetMap" android:textColor="#567" android:textSize="10sp" />
-            </FrameLayout>
-        </com.google.android.material.card.MaterialCardView>
-        <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Pickup location" android:layout_marginTop="14dp">
-            <AutoCompleteTextView android:id="@+id/fromInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textCapSentences" android:singleLine="true" />
-        </com.google.android.material.textfield.TextInputLayout>
-        <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Destination" android:layout_marginTop="8dp">
-            <AutoCompleteTextView android:id="@+id/toInput" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="textCapSentences" android:singleLine="true" />
-        </com.google.android.material.textfield.TextInputLayout>
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
-            <com.google.android.material.button.MaterialButton android:id="@+id/dateButton" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1" android:text="Choose date" />
-            <com.google.android.material.button.MaterialButton android:id="@+id/timeButton" style="@style/Widget.MaterialComponents.Button.OutlinedButton" android:layout_width="0dp" android:layout_height="52dp" android:layout_weight="1" android:layout_marginStart="8dp" android:text="Choose time" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <org.maplibre.android.maps.MapView
+        android:id="@+id/mapView"
+        android:layout_width="match_parent"
+        android:layout_height="210dp"
+        android:contentDescription="Map of Keimyung University with pickup and destination markers and a schematic demo route" />
+
+    <TextView
+        android:id="@+id/attribution"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:contentDescription="Map attribution: © OpenStreetMap contributors"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:text="Map © OpenStreetMap contributors | Manual campus selection"
+        android:textSize="12sp" />
+
+    <androidx.core.widget.NestedScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingHorizontal="8dp"
+            android:paddingBottom="12dp">
+
+            <TextView
+                android:id="@+id/pickupLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:text="Pickup"
+                android:textSize="16sp" />
+
+            <Spinner
+                android:id="@+id/pickup"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:contentDescription="Pickup"
+                android:minHeight="48dp" />
+
+            <TextView
+                android:id="@+id/destinationLabel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:text="Destination"
+                android:textSize="16sp" />
+
+            <Spinner
+                android:id="@+id/destination"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:contentDescription="Destination"
+                android:minHeight="48dp" />
+
+            <TextView
+                android:id="@+id/count"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:textSize="16sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/minus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="Remove passenger" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/plus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="Add passenger" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/ride"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="Choose ride" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/preview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="Preview route" />
+
+            <TextView
+                android:id="@+id/quote"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingTop="6dp"
+                android:paddingBottom="6dp"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textIsSelectable="true"
+                android:textSize="16sp" />
+
+            <com.google.android.material.progressindicator.LinearProgressIndicator
+                android:id="@+id/progress"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:indeterminate="true"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/book"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="Book ride" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/cancel"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="Cancel ride"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/again"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="48dp"
+                android:text="Start a new booking"
+                android:visibility="gone" />
         </LinearLayout>
-        <TextView android:id="@+id/fareText" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Estimated fare · ₩0" android:textColor="#17333A" android:textSize="17sp" android:textStyle="bold" android:paddingTop="14dp" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/bookButton" android:layout_width="match_parent" android:layout_height="56dp" android:text="Request a taxi" android:layout_marginTop="10dp" />
-    </LinearLayout>
-</ScrollView>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

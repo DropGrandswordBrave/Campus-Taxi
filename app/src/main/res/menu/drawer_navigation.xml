@@ -1,6 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@+id/drawer_book" android:icon="@android:drawable/ic_menu_directions" android:title="Book a ride" />
-    <item android:id="@+id/drawer_history" android:icon="@android:drawable/ic_menu_recent_history" android:title="Trip history" />
-    <item android:id="@+id/drawer_account" android:icon="@android:drawable/ic_menu_myplaces" android:title="My account" />
+    <item android:id="@+id/drawer_settings" android:title="Settings" />
+    <item android:id="@+id/drawer_help" android:title="Help / About" />
 </menu>

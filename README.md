@@ -1,36 +1,54 @@
 # Campus Taxi
 
-Campus Taxi is an Android passenger app for requesting a campus ride and reviewing trip history. It is a compact functional adaptation of the instructor's Figma design, not a pixel-for-pixel reproduction. The app uses classic Android views and ViewBinding.
+Campus Taxi is the passenger side of a Kotlin Android capstone for Keimyung University. It includes Firebase email/password sign-in, a campus booking flow, an OpenStreetMap raster basemap, dispatcher-updated trip status, local Room history, simulated payment receipts, and a saved larger-text preference. The Android UI is a compact functional adaptation of the instructor’s Figma design, not a pixel-for-pixel reproduction.
 
 ## Toolchain
 
-- JDK 17 (set Android Studio's **Gradle JDK** to a Java 17 installation)
-- Android SDK Platform 35 and Build Tools installed through SDK Manager
-- Gradle wrapper 8.9, Android Gradle Plugin 8.7.2, Kotlin and `kapt` 1.9.24
-- Java and Kotlin bytecode target 17; minimum Android API 26
+- JDK 17 (Android Studio Gradle JDK or another JDK 17 installation)
+- Android SDK Platform 35 and Build Tools
+- Gradle wrapper 8.9
+- Android Gradle Plugin 8.7.2
+- Kotlin and kapt 1.9.24
+- compileSdk / targetSdk 35, minSdk 26
+- Java and Kotlin bytecode target 17
 
 Open the project in Android Studio and sync Gradle. From PowerShell, run:
 
-```powershell
+~~~
 .\gradlew.bat testDebugUnitTest assembleDebug
-```
+~~~
 
-On macOS/Linux, run `./gradlew testDebugUnitTest assembleDebug`.
+On macOS/Linux, run:
+
+~~~
+./gradlew testDebugUnitTest assembleDebug
+~~~
+
+The debug APK is written to app/build/outputs/apk/debug/app-debug.apk.
 
 ## Firebase setup
 
-1. Create a Firebase project and register an Android app with package `edu.kmu.campustaxi`.
-2. In Firebase Authentication, enable the **Email/Password** provider.
-3. Create a Realtime Database and deploy the rules from `database.rules.json`.
-4. Copy `firebase.properties.example` to the untracked root file `firebase.properties` and enter that project's `API_KEY`, `APP_ID`, `PROJECT_ID`, and `DATABASE_URL` values.
-5. Sync and rebuild. Never commit `firebase.properties`, service account files, passwords, signing keys, or other credentials.
+1. Create a Firebase project and register an Android app with package edu.kmu.campustaxi.
+2. Enable Email/Password under Firebase Authentication.
+3. Create a Realtime Database in locked mode.
+4. Copy firebase.properties.example to the untracked root file firebase.properties. Fill in API_KEY, APP_ID, PROJECT_ID, and the exact HTTPS DATABASE_URL from your Firebase app/database configuration. Do not add quotes.
+5. Publish the rules in database.rules.json to Realtime Database. They let a signed-in passenger create one owner-scoped request, read that passenger’s requests/trips, and submit a constrained cancellation request. Passengers cannot write trip facts.
+6. Sync/rebuild after changing Firebase values. Do not commit firebase.properties, passwords, signing keys, service-account files, or other credentials. google-services.json is not used by this project.
 
-Without `firebase.properties`, the app builds in local demo mode. Booking requests are saved on the device; Firebase sign-in and cloud dispatch are unavailable. Fare and route values shown in the compact passenger UI are estimates for demonstration and are not a live quote or dispatch confirmation. Enable Firebase and verify the database rules and dispatch flow in the Firebase Console before presenting cloud functionality.
+Without local Firebase values, the app shows a setup message and cloud sign-in/booking is unavailable. The app does not silently create local-only bookings.
 
-## Submission checklist
+## Map and simulation notes
 
-- Confirm Firebase Authentication and Realtime Database behavior in the Firebase Console using a test account.
-- Capture screenshots of welcome/authentication, booking, history, and account screens.
-- Record a 3–5 minute walkthrough, including the demo/cloud behavior that is actually configured.
-- Add GitHub collaborator `rafiqm-kmu` in the repository's collaborator settings.
-- Submit the project, screenshots, and recording to the LMS before the instructor's deadline.
+The map uses MapLibre Android SDK 11.8.0 and OpenStreetMap raster tiles at https://tile.openstreetmap.org/{z}/{x}/{y}.png; the basemap needs an internet connection. Keep the visible “© OpenStreetMap contributors” attribution. This tile endpoint is provided for a small classroom demonstration; configure a suitable tile provider for wider/public use and do not promise offline map access.
+
+MapConfig.DEMO stays true for the assessed run. The campus-to-station quote is a 1,250 metre, four-minute schematic line between approximate markers, not road guidance. The app does not request device location. Dispatch is performed manually in Firebase Console. The app can display dispatcher-written status and fare updates. Payment is only marked as simulated and never charges money. No driver app, live traffic, scheduling, ratings, or advanced search is included.
+
+## Local verification
+
+The project’s six JVM tests are in app/src/test/java/edu/kmu/campustaxi/DomainTest.kt. Run them with testDebugUnitTest; run the debug APK build with assembleDebug. An API 35 emulator/device with internet access is needed for the manual map/runtime checks; Firebase Console checks require your configured classroom Firebase project.
+
+## Submission notes
+
+Before evaluation on **Dec 15**, configure local Firebase values and published database rules, verify a test sign-in and dispatcher flow in Firebase Console, and test the map on an API 35 emulator/device with internet access. Capture screenshots and a 3–5 minute walkthrough that labels the demo route, manual dispatch, and simulated payment honestly.
+
+Before final upload on **Dec 17**, add GitHub collaborator rafiqm-kmu to the repository, save screenshots and the recording, and submit the project ZIP, test results, screenshots, recording, and remaining-issues note to the LMS. Package firebase.properties.example, not firebase.properties, credentials, signing keys, or service-account files.

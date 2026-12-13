@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="10dp" app:cardCornerRadius="14dp" app:cardElevation="1dp">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="16dp">
-        <TextView android:id="@+id/historyRoute" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Pickup → Destination" android:textSize="17sp" android:textStyle="bold" android:textColor="#17333A" />
-        <TextView android:id="@+id/historyDate" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Date · Time" android:textColor="#607278" android:layout_marginTop="5dp" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginTop="10dp">
-            <TextView android:id="@+id/historyStatus" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="REQUESTED" android:textColor="#008C95" />
-            <TextView android:id="@+id/historyFare" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="₩0" android:textColor="#17333A" android:textStyle="bold" />
-        </LinearLayout>
-    </LinearLayout>
-</com.google.android.material.card.MaterialCardView>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/historyText"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:clickable="true"
+    android:focusable="true"
+    android:minHeight="64dp"
+    android:padding="16dp"
+    android:textSize="16sp" />

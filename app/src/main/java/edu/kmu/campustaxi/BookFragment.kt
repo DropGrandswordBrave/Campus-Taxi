@@ -1,116 +1,227 @@
 package edu.kmu.campustaxi
 
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
+import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
+import android.widget.Spinner
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import edu.kmu.campustaxi.databinding.FragmentBookBinding
 import edu.kmu.campustaxi.databinding.SheetRideBinding
-import java.text.SimpleDateFormat
-import java.util.Calendar
-import java.util.Locale
 import kotlinx.coroutines.launch
+import org.maplibre.android.MapLibre
+import org.maplibre.android.annotations.MarkerOptions
+import org.maplibre.android.annotations.PolylineOptions
+import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.MapView
+import org.maplibre.android.maps.Style
 
 class BookFragment : Fragment() {
-    private var _binding: FragmentBookBinding? = null
-    private val binding get() = _binding!!
-    private val app get() = requireActivity().application as TaxiApp
-    private val model = BookingModel()
-    private var chosenDate = ""
-    private var chosenTime = ""
+    private val model: BookingModel by activityViewModels()
+    private var bindingRef: FragmentBookBinding? = null
+    private val binding get() = checkNotNull(bindingRef)
+    private var mapView: MapView? = null
+    private var map: MapLibreMap? = null
+    private var renderState: ((BookingState) -> Unit)? = null
+    private var resizeStatus: ((Boolean) -> Unit)? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        _binding = FragmentBookBinding.inflate(inflater, container, false)
-        return binding.root
+        val context = requireContext().applicationContext
+        // MapLibre must be initialized before XML inflation constructs the MapView.
+        MapLibre.getInstance(context)
+        val b = FragmentBookBinding.inflate(inflater, container, false)
+        bindingRef = b
+        val root = b.root
+
+        mapView = b.mapView.also { view ->
+            view.onCreate(savedInstanceState)
+            view.getMapAsync { loadedMap ->
+                if (bindingRef?.mapView !== view) return@getMapAsync
+                map = loadedMap
+                loadedMap.setStyle(Style.Builder().fromJson(MapConfig.rasterStyleJson())) {
+                    if (bindingRef?.mapView !== view) return@setStyle
+                    loadedMap.cameraPosition = CameraPosition.Builder()
+                        .target(LatLng(MapConfig.CENTER_LATITUDE, MapConfig.CENTER_LONGITUDE))
+                        .zoom(MapConfig.CENTER_ZOOM)
+                        .build()
+                    draw(model.state.value)
+                }
+            }
+        }
+
+        val draft = model.state.value.draft
+        val pickup = configureSpinner(b.pickup, draft.pickup) { selected ->
+            val current = model.state.value.draft
+            if (selected != current.pickup) model.change(current.copy(pickup = selected))
+        }
+        val destination = configureSpinner(b.destination, draft.destination) { selected ->
+            val current = model.state.value.draft
+            if (selected != current.destination) model.change(current.copy(destination = selected))
+        }
+        val count = b.count
+        val minus = b.minus
+        val plus = b.plus
+        minus.setOnClickListener {
+            val current = model.state.value.draft
+            model.change(current.copy(passengers = (current.passengers - 1).coerceAtLeast(1)))
+        }
+        plus.setOnClickListener {
+            val current = model.state.value.draft
+            model.change(current.copy(passengers = (current.passengers + 1).coerceAtMost(4)))
+        }
+        b.ride.setOnClickListener { chooseRide() }
+        b.preview.setOnClickListener { model.preview() }
+        val status = b.status
+        status.setTextIsSelectable(true)
+        b.book.setOnClickListener { model.book() }
+        b.cancel.setOnClickListener {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Cancel this ride?")
+                .setMessage("The dispatcher must accept your request. No real ride has been booked.")
+                .setNegativeButton("Keep ride", null)
+                .setPositiveButton("Request cancellation") { _, _ -> model.cancel() }
+                .show()
+        }
+        b.again.setOnClickListener { model.newBooking() }
+
+        renderState = { state ->
+            count.text = "Passengers: ${state.draft.passengers} / 4"
+            b.ride.text = "Ride: ${rides[state.draft.ride].label}"
+            val inputsEnabled = state.id == null && !state.busy
+            pickup.isEnabled = inputsEnabled
+            destination.isEnabled = inputsEnabled
+            listOf(minus, plus, b.ride, b.preview).forEach { it.isEnabled = inputsEnabled }
+            b.progress.visibility = if (state.busy) View.VISIBLE else View.GONE
+            b.quote.text = state.route?.let {
+                "${it.source}\n${it.metres} metres · ${it.seconds / 60} min\nEstimate: ${fare(rides[state.draft.ride].base, it.metres)} KRW"
+            } ?: "No current quote"
+            status.text =
+                "${state.message}\nRequest ID: ${state.id ?: "not submitted"}\nLast received trip: ${state.trip?.status ?: "not received"}" +
+                    "\nDriver: ${state.trip?.driver ?: "not assigned"}\nDispatcher note: ${state.trip?.note.orEmpty()}" +
+                    "\nDispatch and payment are simulated."
+            b.book.text = if (state.id == null) "Book ride" else "Retry / reconcile"
+            b.book.isEnabled = !state.busy && (state.route != null || state.id != null) && state.trip?.status !in terminalStatuses
+            b.cancel.visibility =
+                if (state.id != null && canCancel(state.trip?.status ?: "SEARCHING")) View.VISIBLE else View.GONE
+            b.cancel.isEnabled = !state.busy
+            b.again.visibility = if (state.trip?.status in terminalStatuses) View.VISIBLE else View.GONE
+            draw(state)
+        }
+        resizeStatus = { large -> status.textSize = if (large) 22f else 16f }
+        return root
+    }
+
+    private fun configureSpinner(spinner: Spinner, selected: Int, onSelected: (Int) -> Unit): Spinner {
+        spinner.adapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_spinner_dropdown_item,
+            Catalog.places.map { it.label }
+        )
+        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                onSelected(position)
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+        }
+        spinner.setSelection(selected, false)
+        return spinner
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        val places = Catalog.places.map { it.name }
-        val adapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, places)
-        binding.fromInput.setAdapter(adapter)
-        binding.toInput.setAdapter(adapter)
-        binding.fromInput.setText(places.first(), false)
-        binding.toInput.setText(places.last(), false)
-        updateFare()
-        binding.fromInput.setOnItemClickListener { _, _, _, _ -> updateFare() }
-        binding.toInput.setOnItemClickListener { _, _, _, _ -> updateFare() }
-        binding.fromInput.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) updateFare() }
-        binding.toInput.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) updateFare() }
-        binding.dateButton.setOnClickListener { chooseDate() }
-        binding.timeButton.setOnClickListener { chooseTime() }
-        binding.bookButton.setOnClickListener {
-            updateFare()
-            showRideSheet()
-        }
-    }
-
-    private fun updateFare() {
-        val from = binding.fromInput.text?.toString().orEmpty()
-        val to = binding.toInput.text?.toString().orEmpty()
-        val amount = model.estimateFare(from, to)
-        binding.fareText.text = "Estimated fare · ${Ui.money(amount)}"
-        model.update(from = from, to = to, date = chosenDate, time = chosenTime)
-    }
-
-    private fun chooseDate() {
-        val calendar = Calendar.getInstance()
-        DatePickerDialog(requireContext(), { _, year, month, day ->
-            calendar.set(year, month, day)
-            chosenDate = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(calendar.time)
-            binding.dateButton.text = chosenDate
-            updateFare()
-        }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH)).show()
-    }
-
-    private fun chooseTime() {
-        val now = Calendar.getInstance()
-        TimePickerDialog(requireContext(), { _, hour, minute ->
-            chosenTime = String.format(Locale.US, "%02d:%02d", hour, minute)
-            binding.timeButton.text = chosenTime
-            updateFare()
-        }, now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), false).show()
-    }
-
-    private fun showRideSheet() {
-        if (!model.isValid()) {
-            Ui.show(binding.root, "Choose different pickup and destination locations, date, and time.")
-            return
-        }
-        val sheet = SheetRideBinding.inflate(layoutInflater)
-        sheet.rideRoute.text = "${model.state.value.from}  →  ${model.state.value.to}\n${chosenDate} at ${chosenTime}"
-        sheet.rideFare.text = "Estimated fare · ${Ui.money(model.state.value.farewon)}"
-        val dialog = BottomSheetDialog(requireContext())
-        dialog.setContentView(sheet.root)
-        sheet.confirmRideButton.setOnClickListener {
-            sheet.confirmRideButton.isEnabled = false
-            lifecycleScope.launch {
-                val state = model.state.value
-                val trip = Trip(from = state.from, to = state.to, date = state.date, time = state.time,
-                    status = "REQUESTED", farewon = state.farewon)
-                val cloudResult = app.cloud.submitBooking(BookingRequest(from = state.from, to = state.to,
-                    date = state.date, time = state.time, passengers = state.passengers,
-                    note = state.note, farewon = state.farewon))
-                if (cloudResult.isSuccess) trip.id = cloudResult.getOrNull().orEmpty()
-                else if (app.cloud.auth != null) {
-                    sheet.confirmRideButton.isEnabled = true
-                    Ui.show(binding.root, cloudResult.exceptionOrNull()?.localizedMessage ?: "Booking failed")
-                    return@launch
-                } else {
-                    trip.id = "local-${System.currentTimeMillis()}"
-                    Ui.show(binding.root, "Demo booking saved on this device. Configure Firebase for cloud requests.")
-                }
-                app.database.tripDao().upsert(TripEntity.from(trip))
-                dialog.dismiss()
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { model.state.collect { renderState?.invoke(it) } }
+                launch { model.largeText.collect { resizeStatus?.invoke(it) } }
             }
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun draw(state: BookingState) {
+        val currentMap = map ?: return
+        if (currentMap.style == null) return
+
+        // Clearing first removes stale markers and route lines after every draft or quote update.
+        currentMap.clear()
+        val pickup = Catalog.places[state.draft.pickup]
+        val destination = Catalog.places[state.draft.destination]
+        currentMap.addMarker(MarkerOptions().position(LatLng(pickup.lat, pickup.lon)).title("Pickup"))
+        currentMap.addMarker(MarkerOptions().position(LatLng(destination.lat, destination.lon)).title("Destination"))
+        state.route?.let { route ->
+            val line = PolylineOptions().color(Color.rgb(0, 140, 149)).width(5f)
+            route.points.forEach { point -> line.add(LatLng(point.lat, point.lon)) }
+            currentMap.addPolyline(line)
+        }
+    }
+
+    private fun chooseRide() {
+        val dialog = BottomSheetDialog(requireContext())
+        val sheet = SheetRideBinding.inflate(layoutInflater)
+        var selected = model.state.value.draft.ride
+        sheet.standard.text = "${rides[0].label} · base ${rides[0].base} KRW"
+        sheet.large.text = "${rides[1].label} · base ${rides[1].base} KRW"
+        sheet.rideGroup.check(if (selected == 0) R.id.standard else R.id.large)
+        sheet.rideGroup.setOnCheckedChangeListener { _, checked ->
+            selected = if (checked == R.id.standard) 0 else 1
+        }
+        sheet.confirmRide.setOnClickListener {
+            model.change(model.state.value.draft.copy(ride = selected))
+            dialog.dismiss()
+        }
+        sheet.keepRide.setOnClickListener { dialog.dismiss() }
+        dialog.setContentView(sheet.root)
         dialog.show()
     }
 
-    override fun onDestroyView() { super.onDestroyView(); _binding = null }
+    override fun onStart() {
+        super.onStart()
+        mapView?.onStart()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        mapView?.onResume()
+    }
+
+    override fun onPause() {
+        mapView?.onPause()
+        super.onPause()
+    }
+
+    override fun onStop() {
+        mapView?.onStop()
+        super.onStop()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        mapView?.onSaveInstanceState(outState)
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        mapView?.onLowMemory()
+    }
+
+    override fun onDestroyView() {
+        renderState = null
+        resizeStatus = null
+        map = null
+        mapView?.onDestroy()
+        mapView = null
+        bindingRef = null
+        super.onDestroyView()
+    }
 }

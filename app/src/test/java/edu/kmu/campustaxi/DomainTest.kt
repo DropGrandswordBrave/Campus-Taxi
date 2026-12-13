@@ -1,41 +1,59 @@
 package edu.kmu.campustaxi
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
 import org.junit.Test
 
 class DomainTest {
-    @Test fun fareIsRoundedToHundreds() {
-        val trip = Trip(from = "Main Gate", to = "Edward Library", farewon = Domain.fareWon(2.5, 12))
-        assertEquals(4900, trip.farewon)
+    @Test
+    fun kilometreBoundary() {
+        assertEquals(4700L, fare(4000, 1000))
+        assertEquals(5400L, fare(4000, 1001))
+        assertEquals(6800L, fare(4000, 3200))
     }
 
-    @Test fun invalidDistanceHasNoFare() {
-        assertEquals(0, Domain.fareWon(-1.0, 10))
-        assertEquals(0, Domain.fareWon(Double.NaN, 10))
+    @Test
+    fun demoFare() {
+        assertEquals(5400L, fare(4000, 1250))
+        assertEquals(7400L, fare(6000, 1250))
     }
 
-    @Test fun nightFareIncludesSurcharge() {
-        assertEquals(5900, Domain.fareWon(2.5, 12, night = true))
+    @Test
+    fun invalidDistances() {
+        for (metres in listOf(-1, 0, 100001)) {
+            try {
+                fare(4000, metres)
+                fail("Accepted $metres")
+            } catch (_: IllegalArgumentException) {
+                // Expected validation.
+            }
+        }
     }
 
-    @Test fun bookingNeedsDistinctLocationsAndSchedule() {
-        assertTrue(Domain.canBook("Main Gate", "Library", "2026-12-13", "10:30"))
-        assertFalse(Domain.canBook("Main Gate", "main gate", "2026-12-13", "10:30"))
-        assertFalse(Domain.canBook("Main Gate", "Library", "", "10:30"))
+    @Test
+    fun terminalStatesNeverAdvance() {
+        for (from in terminalStatuses) {
+            for (to in statuses) assertFalse(canMove(from, to))
+        }
     }
 
-    @Test fun placeSearchMatchesNameAndDetailIgnoringCase() {
-        val place = Place("library", "Edward Library", "Seongseo Campus")
-        assertTrue(Domain.matchesPlace(place, "edward"))
-        assertTrue(Domain.matchesPlace(place, "CAMPUS"))
-        assertFalse(Domain.matchesPlace(place, "airport"))
+    @Test
+    fun cancellationWindow() {
+        assertTrue(canCancel("SEARCHING"))
+        assertTrue(canCancel("ARRIVING"))
+        assertFalse(canCancel("IN_PROGRESS"))
+        assertFalse(canCancel("COMPLETED"))
     }
 
-    @Test fun cancellationDependsOnTripStatus() {
-        assertTrue(Domain.cancellationAllowed("pending"))
-        assertTrue(Domain.cancellationAllowed("ACCEPTED"))
-        assertFalse(Domain.cancellationAllowed("completed"))
+    @Test
+    fun demoRoutes() = runBlocking {
+        val routes = Routes()
+        val campus = Catalog.places[0]
+        val station = Catalog.places[1]
+        assertNull(routes.preview(campus, campus))
+        val preview = requireNotNull(routes.preview(campus, station))
+        assertEquals(1250, preview.metres)
+        assertEquals(listOf(campus, station), preview.points)
+        assertNull(routes.preview(campus, Place("unknown", "Unknown", 35.0, 128.0)))
     }
 }

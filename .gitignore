@@ -1,20 +1,23 @@
-*.iml
+# Local Firebase configuration and SDK paths
+firebase.properties
+local.properties
+
+# Gradle and Android build outputs
 .gradle/
-/local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
-.idea/
+**/.gradle/
 build/
 **/build/
+
+# IDE state
+.idea/
+*.iml
+
+# Android build and native temporary output
 /captures
-.externalNativeBuild
-.cxx
-firebase.properties
+.externalNativeBuild/
+.cxx/
+
+# Credentials, signing material, and environment files
 google-services.json
 *.jks
 *.keystore
@@ -23,5 +26,8 @@ google-services.json
 service-account*.json
 .env
 .env.*
+
+# Temporary files
 *.tmp
 *.temp
+.DS_Store

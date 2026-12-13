@@ -4,7 +4,5 @@
         <item name="colorPrimaryVariant">#005E64</item>
         <item name="colorSecondary">#E6AD19</item>
         <item name="android:fontFamily">sans</item>
-        <item name="android:statusBarColor">#005E64</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
     </style>
 </resources>

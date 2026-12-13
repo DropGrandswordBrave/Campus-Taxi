@@ -1,9 +1,71 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:gravity="center" android:orientation="vertical" android:padding="28dp" android:background="#F8FBFA">
-    <ImageView android:layout_width="280dp" android:layout_height="140dp" android:src="@drawable/taxi_mark" android:contentDescription="Campus Taxi mascot" />
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Campus Taxi" android:textColor="#17333A" android:textSize="30sp" android:textStyle="bold" android:layout_marginTop="20dp" />
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Your campus ride, made simple." android:textColor="#607278" android:textSize="16sp" android:layout_marginTop="8dp" />
-    <com.google.android.material.button.MaterialButton android:id="@+id/welcomeButton" android:layout_width="match_parent" android:layout_height="56dp" android:text="Get started" android:layout_marginTop="32dp" />
-</LinearLayout>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:id="@+id/welcomeTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:text="Campus Taxi"
+            android:textSize="30sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/campus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:text="Keimyung University · Seongseo campus"
+            android:textSize="16sp" />
+
+        <ImageView
+            android:id="@+id/mascot"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="true"
+            android:contentDescription="Taxi and development mascot"
+            android:src="@drawable/taxi_mark" />
+
+        <TextView
+            android:id="@+id/disclaimer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:text="Classroom passenger app. Routes, dispatch and payments are labelled when simulated."
+            android:textSize="16sp" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/signIn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="Sign in" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/register"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:text="Create account" />
+
+        <TextView
+            android:id="@+id/configError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingTop="6dp"
+            android:paddingBottom="6dp"
+            android:textSize="16sp" />
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

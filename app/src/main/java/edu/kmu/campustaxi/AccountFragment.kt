@@ -1,41 +1,45 @@
 package edu.kmu.campustaxi
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import edu.kmu.campustaxi.databinding.FragmentAccountBinding
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class AccountFragment : Fragment() {
-    private var _binding: FragmentAccountBinding? = null
-    private val binding get() = _binding!!
-    private val app get() = requireActivity().application as TaxiApp
+    private val model: BookingModel by activityViewModels()
+    private var renderLargeText: ((Boolean) -> Unit)? = null
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        _binding = FragmentAccountBinding.inflate(inflater, container, false)
+        val app = requireActivity().application as TaxiApp
+        val binding = FragmentAccountBinding.inflate(inflater, container, false)
+        binding.email.text = app.auth.currentUser?.email ?: "Signed out"
+        binding.uid.text = "UID: ${model.uid}"
+        binding.largeText.setOnCheckedChangeListener { _, enabled -> model.large(enabled) }
+        renderLargeText = { enabled ->
+            if (binding.largeText.isChecked != enabled) binding.largeText.isChecked = enabled
+            binding.sample.textSize = if (enabled) 22f else 16f
+        }
+        binding.signOut.setOnClickListener { app.auth.signOut() }
         return binding.root
     }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         viewLifecycleOwner.lifecycleScope.launch {
-            val profile = app.preferences.profile.first()
-            binding.accountName.setText(profile.first)
-            binding.accountEmail.setText(app.cloud.auth?.currentUser?.email ?: profile.second)
-        }
-        binding.saveProfileButton.setOnClickListener {
-            viewLifecycleOwner.lifecycleScope.launch {
-                app.preferences.saveProfile(binding.accountName.text?.toString().orEmpty(), binding.accountEmail.text?.toString().orEmpty())
-                Ui.show(binding.root, "Profile saved")
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                model.largeText.collect { renderLargeText?.invoke(it) }
             }
         }
-        binding.signOutButton.setOnClickListener {
-            app.cloud.auth?.signOut()
-            startActivity(Intent(requireContext(), AuthActivity::class.java))
-            requireActivity().finish()
-        }
     }
-    override fun onDestroyView() { super.onDestroyView(); _binding = null }
+
+    override fun onDestroyView() {
+        renderLargeText = null
+        super.onDestroyView()
+    }
 }

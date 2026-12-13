@@ -1,77 +1,57 @@
 package edu.kmu.campustaxi
 
-import com.google.firebase.database.PropertyName
-import java.util.Locale
-
-data class Place(val id: String, val name: String, val detail: String = "")
+data class Place(val id: String, val label: String, val lat: Double, val lon: Double)
 
 object Catalog {
+    // Approximate classroom markers, not verified taxi stands.
     val places = listOf(
-        Place("main-gate", "Main Gate", "Keimyung University"),
-        Place("east-gate", "East Gate", "Daegu"),
-        Place("campus-center", "Campus Center", "Seongseo Campus"),
-        Place("library", "Edward Library", "Seongseo Campus"),
-        Place("dormitory", "Dormitory", "Keimyung University"),
-        Place("station", "Keimyung University Station", "Daegu Metro Line 2"),
-        Place("dongsan", "Dongsan Hospital", "Daegu")
+        Place("campus", "Keimyung campus - demo point", 35.8536, 128.4800),
+        Place("station", "Keimyung University Station - demo point", 35.8518, 128.4780)
     )
 }
 
+data class Ride(val id: String, val label: String, val base: Long)
+
+val rides = listOf(Ride("standard", "Standard", 4000), Ride("large", "Large", 6000))
+
+data class Draft(val pickup: Int = 0, val destination: Int = 1, val ride: Int = 0, val passengers: Int = 1)
+
+data class Preview(val metres: Int, val seconds: Int, val points: List<Place>, val source: String)
+
+data class Request(
+    val pickup: String = "",
+    val destination: String = "",
+    val rideId: String = "",
+    val passengers: Int = 1,
+    val pickupLat: Double = 0.0,
+    val pickupLon: Double = 0.0,
+    val destinationLat: Double = 0.0,
+    val destinationLon: Double = 0.0
+)
+
 data class Trip(
-    var id: String = "",
-    var from: String = "",
-    var to: String = "",
-    var date: String = "",
-    var time: String = "",
-    var status: String = "REQUESTED",
-    var distanceKm: Double = 0.0,
-    var durationMin: Int = 0,
-    @get:PropertyName("farewon") @set:PropertyName("farewon") var farewon: Int = 0,
-    var driverName: String = "",
-    var createdAt: Long = System.currentTimeMillis()
+    val status: String = "SEARCHING",
+    val fareWon: Long = 0,
+    val driver: String = "",
+    val updatedAt: Long = 0,
+    val note: String = ""
 )
 
-data class BookingRequest(
-    var id: String = "",
-    var uid: String = "",
-    var from: String = "",
-    var to: String = "",
-    var date: String = "",
-    var time: String = "",
-    var passengers: Int = 1,
-    var note: String = "",
-    var status: String = "PENDING",
-    var farewon: Int = 0,
-    var createdAt: Long = System.currentTimeMillis()
-)
+val terminalStatuses = setOf("COMPLETED", "CANCELLED", "NO_DRIVERS")
+val statuses = setOf("SEARCHING", "ASSIGNED", "ARRIVING", "IN_PROGRESS") + terminalStatuses
 
-data class Ride(
-    var id: String = "",
-    var driverName: String = "",
-    var from: String = "",
-    var to: String = "",
-    var departureTime: String = "",
-    var seats: Int = 0,
-    var farewon: Int = 0
-)
+fun fare(base: Long, metres: Int): Long {
+    require(metres in 1..100_000) { "Distance must be between 1 and 100000 metres" }
+    require(base in 0..1_000_000) { "Base fare must be between 0 and 1000000 KRW" }
+    return base + ((metres + 999) / 1000) * 700L
+}
 
-object Domain {
-    fun fareWon(distanceKm: Double, durationMin: Int, night: Boolean = false): Int {
-        if (!distanceKm.isFinite() || distanceKm <= 0.0) return 0
-        val base = 1200 + (distanceKm * 1000).toInt() + (durationMin.coerceAtLeast(0) * 100)
-        val rounded = ((base + 99) / 100) * 100
-        return if (night) (rounded * 1.2).toInt().let { ((it + 99) / 100) * 100 } else rounded
-    }
+fun canCancel(status: String): Boolean = status in setOf("SEARCHING", "ASSIGNED", "ARRIVING")
 
-    fun canBook(from: String, to: String, date: String, time: String): Boolean =
-        from.isNotBlank() && to.isNotBlank() && !from.equals(to, ignoreCase = true) && date.isNotBlank() && time.isNotBlank()
-
-    fun matchesPlace(place: Place, query: String): Boolean =
-        query.isBlank() || place.name.contains(query.trim(), ignoreCase = true) || place.detail.contains(query.trim(), ignoreCase = true)
-
-    fun normalizeStatus(status: String): String = status.trim().uppercase(Locale.ROOT).ifBlank { "REQUESTED" }
-
-    fun formatDistance(distanceKm: Double): String = "%.1f km".format(Locale.ROOT, distanceKm.coerceAtLeast(0.0))
-
-    fun cancellationAllowed(status: String): Boolean = normalizeStatus(status) in setOf("REQUESTED", "PENDING", "ACCEPTED")
+fun canMove(from: String, to: String): Boolean = when (from) {
+    "SEARCHING" -> to in setOf("ASSIGNED", "CANCELLED", "NO_DRIVERS")
+    "ASSIGNED" -> to in setOf("ARRIVING", "CANCELLED")
+    "ARRIVING" -> to in setOf("IN_PROGRESS", "CANCELLED")
+    "IN_PROGRESS" -> to == "COMPLETED"
+    else -> false
 }

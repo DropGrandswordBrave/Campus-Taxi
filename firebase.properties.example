@@ -1,5 +1,5 @@
-# Copy this file to firebase.properties and fill in values from your Firebase project.
-API_KEY=your_firebase_web_api_key
-APP_ID=your_firebase_app_id
-PROJECT_ID=your_firebase_project_id
-DATABASE_URL=https://your-project-default-rtdb.firebaseio.com
+# Copy to firebase.properties and fill these values from your Firebase project.
+API_KEY=replace-with-current_key
+APP_ID=replace-with-mobilesdk_app_id
+PROJECT_ID=replace-with-project_id
+DATABASE_URL=https://replace-with-exact-database-host/
