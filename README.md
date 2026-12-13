@@ -47,6 +47,8 @@ MapConfig.DEMO stays true for the assessed run. The campus-to-station quote is a
 
 The project’s six JVM tests are in app/src/test/java/edu/kmu/campustaxi/DomainTest.kt. Run them with testDebugUnitTest; run the debug APK build with assembleDebug. An API 35 emulator/device with internet access is needed for the manual map/runtime checks; Firebase Console checks require your configured classroom Firebase project.
 
+Audit verification on Dec 14, 2026 used Microsoft OpenJDK 17.0.10: all six JVM tests passed and assembleDebug succeeded. A device/emulator run was not available in this environment because ADB is unavailable. Record the tested device/emulator model and API level here after the manual screen checks.
+
 ## Submission notes
 
 Before evaluation on **Dec 15**, configure local Firebase values and published database rules, verify a test sign-in and dispatcher flow in Firebase Console, and test the map on an API 35 emulator/device with internet access. Capture screenshots and a 3–5 minute walkthrough that labels the demo route, manual dispatch, and simulated payment honestly.
