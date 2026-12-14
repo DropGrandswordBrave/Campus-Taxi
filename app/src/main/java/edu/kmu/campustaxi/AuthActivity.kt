@@ -5,6 +5,9 @@ import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.FirebaseAuthException
 import edu.kmu.campustaxi.databinding.ActivityAuthBinding
 import edu.kmu.campustaxi.databinding.ActivityWelcomeBinding
 import kotlinx.coroutines.CancellationException
@@ -43,10 +46,16 @@ class AuthActivity : AppCompatActivity() {
         val status = binding.authStatus
         val submit = binding.submit
         var busy = false
+        fun setBusy(value: Boolean) {
+            busy = value
+            submit.isEnabled = !value
+            binding.reset.isEnabled = !value
+        }
 
         submit.text = if (register) "Register" else "Sign in"
         submit.setOnClickListener {
             if (busy) return@setOnClickListener
+            status.text = ""
             email.box.error = null
             password.box.error = null
             confirmation?.box?.error = null
@@ -60,35 +69,45 @@ class AuthActivity : AppCompatActivity() {
                     confirmation?.box?.error = "Passwords do not match"
                 services.configError != null -> status.text = services.configError
                 else -> lifecycleScope.launch {
-                    busy = true
-                    submit.isEnabled = false
+                    setBusy(true)
                     status.text = "Please wait..."
                     try {
                         if (register) services.auth.createUserWithEmailAndPassword(address, secret).await()
                         else services.auth.signInWithEmailAndPassword(address, secret).await()
-                        enter()
                     } catch (cancelled: CancellationException) {
                         throw cancelled
-                    } catch (_: Exception) {
-                        status.text = "Could not sign in/register. Check credentials, configured password policy and connection."
+                    } catch (error: Exception) {
+                        val code = when (error) {
+                            is FirebaseNetworkException -> "ERROR_NETWORK_REQUEST_FAILED"
+                            is FirebaseTooManyRequestsException -> "ERROR_TOO_MANY_REQUESTS"
+                            is FirebaseAuthException -> error.errorCode
+                            else -> null
+                        }
+                        status.text = authFailureMessage(code, error.message, register)
+                        return@launch
                     } finally {
-                        busy = false
-                        submit.isEnabled = true
+                        setBusy(false)
                     }
+                    enter()
                 }
             }
         }
 
         binding.reset.setOnClickListener {
+            if (busy) return@setOnClickListener
             val address = email.edit.text.toString().trim()
             if (services.configError == null && android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()) {
                 lifecycleScope.launch {
+                    setBusy(true)
+                    status.text = "Please wait..."
                     try {
                         services.auth.sendPasswordResetEmail(address).await()
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (_: Exception) {
                         // Keep reset feedback neutral so account existence is not disclosed.
+                    } finally {
+                        setBusy(false)
                     }
                     status.text = "If this address can receive a reset, check its inbox. You can retry after checking connectivity."
                 }

@@ -1,5 +1,6 @@
 # Local Firebase configuration and SDK paths
 firebase.properties
+firebase.local.properties
 local.properties
 
 # Gradle and Android build outputs

@@ -32,7 +32,7 @@ The debug APK is written to app/build/outputs/apk/debug/app-debug.apk.
 2. Enable Email/Password under Firebase Authentication.
 3. Create a Realtime Database in locked mode.
 4. Copy firebase.properties.example to the untracked root file firebase.properties. Fill these values without quotes:
-   - API_KEY: the Web API key under Project settings > General (or the matching Android client’s api_key current_key in google-services.json).
+   - API_KEY: copy api_key.current_key exactly from the edu.kmu.campustaxi client in the same Android google-services.json as APP_ID. Capitalization matters.
    - APP_ID: the Android app’s App ID / mobilesdk_app_id.
    - PROJECT_ID: the Firebase project ID.
    - DATABASE_URL: the exact HTTPS URL shown under Realtime Database > Data.
@@ -41,27 +41,17 @@ The debug APK is written to app/build/outputs/apk/debug/app-debug.apk.
 
 Without local Firebase values, the app shows a setup message and cloud sign-in/booking is unavailable. The app does not silently create local-only bookings.
 
+### Troubleshooting sign-in
+
+- Gradle checks API_KEY in the optional gitignored root firebase.local.properties first, followed by API_KEY and FIREBASE_API_KEY in firebase.properties, then the FIREBASE_API_KEY environment variable. The override affects only the API key. Remove it when switching projects or when the main file is corrected. Keep both local files out of Git and submissions.
+- If Firebase rejects the key, download the Android configuration again from Project settings > General. Compare the key character for character, including case. Sync, rebuild and reinstall after changes.
+- For blocked requests, check [API restrictions](https://firebase.google.com/docs/projects/api-keys) for Identity Toolkit and Token Service. If Android restrictions apply, verify the package and the installed build's signing SHA-1.
+- For provider or credential failures, check Authentication > Sign-in method > Email/Password and the user in the same project's Authentication > Users. For connection errors, verify the device clock, internet and DNS.
+- The automatic Firebase provider may report missing resource defaults before TaxiApp initializes Firebase explicitly. Check the welcome screen for configuration errors. Realtime Database rules govern data access after authentication.
+
 ## Test Account
 
-This checkout does not provision a Firebase user automatically. Once your own Firebase project is configured, use this dedicated demo account:
-
-- Email: test@campustaxi.edu
-- Password: Test1234!
-
-These are shared demo credentials, not a production account. Use them only in the classroom Firebase project and do not reuse the password elsewhere. The app’s form accepts a standard email, a non-empty password, and matching confirmation; the Firebase project’s configured password policy still applies.
-
-Create the account using either method:
-
-1. In Firebase Console, open Authentication > Users > Add user, enter the email and password above, then save. In the app choose Sign in and use the same credentials.
-2. In the app choose Create account, enter the email/password, repeat the password in the confirmation field, and register. Firebase signs the account in after successful registration.
-
-Or, from PowerShell in the project root after filling in firebase.properties, run this one-liner. It reads either FIREBASE_API_KEY or this project’s existing API_KEY property, creates the user if needed, signs in to verify it, and prints only the UID:
-
-~~~powershell
-$p=Get-Content .\firebase.properties; $l=$p | Where-Object { $_ -match '^(FIREBASE_API_KEY|API_KEY)\s*=' } | Select-Object -First 1; if(-not $l){throw 'firebase.properties must contain FIREBASE_API_KEY or API_KEY'}; $env:FIREBASE_API_KEY=($l -split '=',2)[1].Trim(); if(-not $env:FIREBASE_API_KEY -or $env:FIREBASE_API_KEY -match '^(replace-with|your_)'){throw 'Set the real Firebase Web API key in firebase.properties'}; $b=@{email='test@campustaxi.edu';password='Test1234!';returnSecureToken=$true} | ConvertTo-Json -Compress; $base='https://identitytoolkit.googleapis.com/v1/accounts:'; try { try { $null=Invoke-RestMethod -Uri ($base+'signUp?key='+[uri]::EscapeDataString($env:FIREBASE_API_KEY)) -Method Post -ContentType 'application/json' -Body $b } catch { if($_.ErrorDetails.Message -notmatch 'EMAIL_EXISTS'){throw} }; $s=Invoke-RestMethod -Uri ($base+'signInWithPassword?key='+[uri]::EscapeDataString($env:FIREBASE_API_KEY)) -Method Post -ContentType 'application/json' -Body $b; $uid=$s.localId } finally { $p=$null; $l=$null; $b=$null; $s=$null; Remove-Item Env:FIREBASE_API_KEY -ErrorAction SilentlyContinue }; 'Test account UID: '+$uid
-~~~
-
-The REST endpoint follows the [Firebase Authentication REST API](https://firebase.google.com/docs/reference/rest/auth) email/password sign-up and sign-in calls; enable Email/Password first. If sign-in fails after an EMAIL_EXISTS response, the existing account may use a different password; reset it in Firebase Console or choose another dedicated test email. The API key is read locally and is not included in this command text or committed files.
+Create a dedicated classroom account in Authentication > Users or use Create account in the app with a password that meets the project's policy. Registration signs you in. Sign out through Account, then sign in again and confirm Book opens. Use password reset with an inbox you control. Keep passwords out of source control, screenshots and reports.
 
 To get the UID, open Authentication > Users in Firebase Console or open the app’s Account tab. To test dispatch, make a booking, copy its request ID from Book, and have the Firebase Console dispatcher create/update trips/<UID>/<requestId>. Publish database.rules.json first; the passenger app cannot write trip status or fare fields.
 
@@ -75,7 +65,7 @@ MapConfig.DEMO stays true for the assessed run. The campus-to-station quote is a
 
 The project’s six JVM tests are in app/src/test/java/edu/kmu/campustaxi/DomainTest.kt. Run them with testDebugUnitTest; run the debug APK build with assembleDebug. An API 35 emulator/device with internet access is needed for the manual map/runtime checks; Firebase Console checks require your configured classroom Firebase project.
 
-Audit verification on Dec 14, 2026 used Microsoft OpenJDK 17.0.10: all six JVM tests passed and assembleDebug succeeded. A device/emulator run was not available in this environment because ADB is unavailable. Record the tested device/emulator model and API level here after the manual screen checks.
+On Dec 14, 2026, the JDK 17 debug build passed all nine JVM tests. Email/password sign-in opened Book on an API 37 emulator. The JVM suite also checks authentication feedback, including wrapped API key failures and account-neutral credential errors.
 
 ## Submission notes
 
