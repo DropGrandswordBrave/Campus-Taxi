@@ -11,10 +11,29 @@ val config = Properties().apply {
     if (file.exists()) file.inputStream().use { load(it) }
 }
 
+fun normalized(raw: String?): String = raw.orEmpty()
+    .trim()
+    .removeSurrounding("\"")
+    .removeSurrounding("'")
+    .trim()
+
 fun value(key: String): String {
+    val raw = if (key == "API_KEY") {
+        val candidates = listOf(
+            config.getProperty("API_KEY"),
+            config.getProperty("FIREBASE_API_KEY"),
+            System.getenv("FIREBASE_API_KEY")
+        ).map(::normalized)
+        candidates.firstOrNull {
+            it.isNotBlank() && !it.contains("replace-with", ignoreCase = true) &&
+                !it.startsWith("your_", ignoreCase = true)
+        } ?: candidates.firstOrNull { it.isNotBlank() }.orEmpty()
+    } else {
+        normalized(config.getProperty(key))
+    }
     val slash = 92.toChar()
     val quote = 34.toChar()
-    val escaped = config.getProperty(key, "")
+    val escaped = raw
         .replace(slash.toString(), "$slash$slash")
         .replace(quote.toString(), "$slash$quote")
     return quote + escaped + quote

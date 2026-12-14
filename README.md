@@ -31,9 +31,13 @@ The debug APK is written to app/build/outputs/apk/debug/app-debug.apk.
 1. Create a Firebase project and register an Android app with package edu.kmu.campustaxi.
 2. Enable Email/Password under Firebase Authentication.
 3. Create a Realtime Database in locked mode.
-4. Copy firebase.properties.example to the untracked root file firebase.properties. Fill in API_KEY, APP_ID, PROJECT_ID, and the exact HTTPS DATABASE_URL from your Firebase app/database configuration. Do not add quotes.
+4. Copy firebase.properties.example to the untracked root file firebase.properties. Fill these values without quotes:
+   - API_KEY: the Web API key under Project settings > General (or the matching Android client’s api_key current_key in google-services.json).
+   - APP_ID: the Android app’s App ID / mobilesdk_app_id.
+   - PROJECT_ID: the Firebase project ID.
+   - DATABASE_URL: the exact HTTPS URL shown under Realtime Database > Data.
 5. Publish the rules in database.rules.json to Realtime Database. They let a signed-in passenger create one owner-scoped request, read that passenger’s requests/trips, and submit a constrained cancellation request. Passengers cannot write trip facts.
-6. Sync/rebuild after changing Firebase values. Do not commit firebase.properties, passwords, signing keys, service-account files, or other credentials. google-services.json is not used by this project.
+6. Sync/rebuild after changing Firebase values. Do not commit firebase.properties, passwords, signing keys, service-account files, or other credentials. The template uses API_KEY; Gradle also accepts FIREBASE_API_KEY (or the FIREBASE_API_KEY environment variable) as a fallback, and trims surrounding whitespace/quotes. APP_ID, PROJECT_ID, and DATABASE_URL are still required in firebase.properties. google-services.json is not required by this project; if another setup auto-initializes Firebase from it, the app reuses that default FirebaseApp only when its API key, app ID, and project ID match the properties file.
 
 Without local Firebase values, the app shows a setup message and cloud sign-in/booking is unavailable. The app does not silently create local-only bookings.
 
