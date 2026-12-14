@@ -16,13 +16,14 @@ class MainActivity : AppCompatActivity() {
     private val services get() = application as TaxiApp
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        if (services.configError != null || services.auth.currentUser == null) {
+        val owner = if (services.configError == null) services.auth.currentUser?.uid else null
+        // Never restore signed-in fragments when the session is gone.
+        super.onCreate(if (owner == null) null else savedInstanceState)
+        if (owner == null) {
             signOutScreen()
             return
         }
 
-        val owner = requireNotNull(services.auth.currentUser).uid
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         binding.root.systemPadding()
@@ -71,7 +72,7 @@ class MainActivity : AppCompatActivity() {
 
         if (savedInstanceState == null) show(BookFragment())
         authListener = FirebaseAuth.AuthStateListener { auth ->
-            if (auth.currentUser?.uid != owner) signOutScreen()
+            if (!isFinishing && !isDestroyed && auth.currentUser?.uid != owner) signOutScreen()
         }.also(services.auth::addAuthStateListener)
     }
 
@@ -82,6 +83,7 @@ class MainActivity : AppCompatActivity() {
     private fun signOutScreen() {
         startActivity(
             Intent(this, AuthActivity::class.java)
+                .putExtra(AuthActivity.EXTRA_SIGN_IN, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         )
         finish()

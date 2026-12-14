@@ -3,10 +3,12 @@ package edu.kmu.campustaxi
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.FirebaseNetworkException
 import com.google.firebase.FirebaseTooManyRequestsException
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthException
 import edu.kmu.campustaxi.databinding.ActivityAuthBinding
 import edu.kmu.campustaxi.databinding.ActivityWelcomeBinding
@@ -15,11 +17,48 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 class AuthActivity : AppCompatActivity() {
+    companion object {
+        const val EXTRA_SIGN_IN = "edu.kmu.campustaxi.SIGN_IN"
+        private const val STATE_REGISTER = "register"
+    }
+
     private val services get() = application as TaxiApp
+    private var registrationForm: Boolean? = null
+    private val backToWelcome = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = welcome()
+    }
+    private val sessionListener = FirebaseAuth.AuthStateListener { auth ->
+        if (auth.currentUser != null && !isFinishing && !isDestroyed) enter()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (services.configError == null && services.auth.currentUser != null) enter() else welcome()
+        onBackPressedDispatcher.addCallback(this, backToWelcome)
+        when {
+            services.configError != null -> welcome()
+            services.auth.currentUser != null -> enter()
+            savedInstanceState?.containsKey(STATE_REGISTER) == true ->
+                form(savedInstanceState.getBoolean(STATE_REGISTER))
+            savedInstanceState == null && intent.getBooleanExtra(EXTRA_SIGN_IN, false) ->
+                form(register = false)
+            else -> welcome()
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        registrationForm?.let { outState.putBoolean(STATE_REGISTER, it) }
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Firebase can finish a request after the submitting activity was recreated.
+        if (!isFinishing && services.configError == null) services.auth.addAuthStateListener(sessionListener)
+    }
+
+    override fun onStop() {
+        if (services.configError == null) services.auth.removeAuthStateListener(sessionListener)
+        super.onStop()
     }
 
     private fun enter() {
@@ -28,6 +67,8 @@ class AuthActivity : AppCompatActivity() {
     }
 
     private fun welcome() {
+        registrationForm = null
+        backToWelcome.isEnabled = false
         val binding = ActivityWelcomeBinding.inflate(layoutInflater)
         binding.signIn.setOnClickListener { form(register = false) }
         binding.register.setOnClickListener { form(register = true) }
@@ -37,6 +78,8 @@ class AuthActivity : AppCompatActivity() {
     }
 
     private fun form(register: Boolean) {
+        registrationForm = register
+        backToWelcome.isEnabled = true
         val binding = ActivityAuthBinding.inflate(layoutInflater)
         binding.formTitle.text = if (register) "Create account" else "Sign in"
         binding.confirmationBox.visibility = if (register) View.VISIBLE else View.GONE
@@ -48,6 +91,7 @@ class AuthActivity : AppCompatActivity() {
         var busy = false
         fun setBusy(value: Boolean) {
             busy = value
+            backToWelcome.isEnabled = !value
             submit.isEnabled = !value
             binding.reset.isEnabled = !value
         }
@@ -84,11 +128,9 @@ class AuthActivity : AppCompatActivity() {
                             else -> null
                         }
                         status.text = authFailureMessage(code, error.message, register)
-                        return@launch
                     } finally {
                         setBusy(false)
                     }
-                    enter()
                 }
             }
         }
